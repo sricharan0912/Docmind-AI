@@ -1,0 +1,95 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: docmind-backend
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        # Keep 1 warm instance to avoid cold starts on SSE connections
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "10"
+        # Unthrottled CPU — required for smooth SSE streaming
+        run.googleapis.com/cpu-throttling: "false"
+        # VPC connector for private Redis (Memorystore)
+        # run.googleapis.com/vpc-access-connector: projects/PROJECT/locations/us-central1/connectors/docmind-connector
+        # run.googleapis.com/vpc-access-egress: private-ranges-only
+    spec:
+      # Long timeout for streaming connections
+      timeoutSeconds: 3600
+      containerConcurrency: 80
+      serviceAccountName: docmind-backend-sa@PROJECT_ID.iam.gserviceaccount.com
+      containers:
+        - image: us-central1-docker.pkg.dev/PROJECT_ID/docmind/backend:latest
+          resources:
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ENVIRONMENT
+              value: production
+            - name: LOG_LEVEL
+              value: INFO
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openai-api-key
+                  key: latest
+            - name: VOYAGE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: voyage-api-key
+                  key: latest
+            - name: PINECONE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: pinecone-api-key
+                  key: latest
+            - name: PINECONE_INDEX_NAME
+              value: docmind
+            - name: TAVILY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: tavily-api-key
+                  key: latest
+            - name: LANGCHAIN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: langsmith-api-key
+                  key: latest
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: docmind-api-key
+                  key: latest
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: redis-url
+                  key: latest
+            - name: GCP_PROJECT_ID
+              value: PROJECT_ID
+            - name: GCP_BUCKET_NAME
+              value: docmind-docs
+            - name: GCP_LOCATION
+              value: us-central1
+            - name: CLOUD_TASKS_QUEUE
+              value: docmind-ingestion
+            - name: CLOUD_TASKS_SERVICE_URL
+              value: https://docmind-backend-HASH-uc.a.run.app
+          livenessProbe:
+            httpGet:
+              path: /v1/health/liveness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /v1/health/readiness
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10

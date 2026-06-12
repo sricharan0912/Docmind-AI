@@ -1,0 +1,128 @@
+steps:
+  # ── 1. Run backend unit tests ────────────────────────────────────────────
+  - name: python:3.12-slim
+    id: test-backend
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        pip install poetry==1.8.3 --quiet
+        cd backend && poetry install --no-interaction --quiet
+        poetry run pytest tests/unit -v --tb=short -q
+    dir: .
+
+  # ── 2. Build backend image ────────────────────────────────────────────────
+  - name: gcr.io/cloud-builders/docker
+    id: build-backend
+    args:
+      - build
+      - -t
+      - us-central1-docker.pkg.dev/$PROJECT_ID/docmind/backend:$SHORT_SHA
+      - -t
+      - us-central1-docker.pkg.dev/$PROJECT_ID/docmind/backend:latest
+      - -f
+      - backend/Dockerfile
+      - ./backend
+    waitFor: [test-backend]
+
+  # ── 3. Build frontend image ───────────────────────────────────────────────
+  - name: gcr.io/cloud-builders/docker
+    id: build-frontend
+    args:
+      - build
+      - -t
+      - us-central1-docker.pkg.dev/$PROJECT_ID/docmind/frontend:$SHORT_SHA
+      - -t
+      - us-central1-docker.pkg.dev/$PROJECT_ID/docmind/frontend:latest
+      - --build-arg
+      - NEXT_PUBLIC_APP_URL=$_FRONTEND_URL
+      - -f
+      - frontend/Dockerfile
+      - ./frontend
+    waitFor: [test-backend]
+
+  # ── 4. Push images ────────────────────────────────────────────────────────
+  - name: gcr.io/cloud-builders/docker
+    id: push-backend
+    args:
+      - push
+      - --all-tags
+      - us-central1-docker.pkg.dev/$PROJECT_ID/docmind/backend
+    waitFor: [build-backend]
+
+  - name: gcr.io/cloud-builders/docker
+    id: push-frontend
+    args:
+      - push
+      - --all-tags
+      - us-central1-docker.pkg.dev/$PROJECT_ID/docmind/frontend
+    waitFor: [build-frontend]
+
+  # ── 5. Deploy backend to Cloud Run ───────────────────────────────────────
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    id: deploy-backend
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - docmind-backend
+      - --image=us-central1-docker.pkg.dev/$PROJECT_ID/docmind/backend:$SHORT_SHA
+      - --region=us-central1
+      - --platform=managed
+      - --no-traffic
+    waitFor: [push-backend]
+
+  # ── 6. Deploy frontend to Cloud Run ──────────────────────────────────────
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    id: deploy-frontend
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - docmind-frontend
+      - --image=us-central1-docker.pkg.dev/$PROJECT_ID/docmind/frontend:$SHORT_SHA
+      - --region=us-central1
+      - --platform=managed
+      - --no-traffic
+    waitFor: [push-frontend]
+
+  # ── 7. Shift traffic once both are healthy ────────────────────────────────
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    id: traffic-backend
+    entrypoint: gcloud
+    args:
+      - run
+      - services
+      - update-traffic
+      - docmind-backend
+      - --to-latest
+      - --region=us-central1
+    waitFor: [deploy-backend]
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    id: traffic-frontend
+    entrypoint: gcloud
+    args:
+      - run
+      - services
+      - update-traffic
+      - docmind-frontend
+      - --to-latest
+      - --region=us-central1
+    waitFor: [deploy-frontend]
+
+substitutions:
+  _FRONTEND_URL: https://docmind.example.com
+
+options:
+  machineType: E2_HIGHCPU_8
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1800s
+
+# Trigger: GitHub push to main branch
+# gcloud builds triggers create github \
+#   --repo-name=docmind \
+#   --repo-owner=YOUR_ORG \
+#   --branch-pattern=^main$ \
+#   --build-config=infra/cloudbuild.yaml

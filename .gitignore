@@ -1,0 +1,48 @@
+# Environment — NEVER commit these
+.env
+.env.*
+!.env.example
+frontend/.env.local
+frontend/.env*.local
+
+# GCP service account credentials
+*-service-account.json
+*-credentials.json
+service_account*.json
+gcp-key*.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Node
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Eval artifacts (generated, not source)
+backend/tests/eval/eval_dataset.json
+backend/tests/eval/metrics_report.json
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+logs/

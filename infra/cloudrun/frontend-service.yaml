@@ -1,0 +1,30 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: docmind-frontend
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "5"
+    spec:
+      timeoutSeconds: 300
+      containerConcurrency: 200
+      containers:
+        - image: us-central1-docker.pkg.dev/PROJECT_ID/docmind/frontend:latest
+          resources:
+            limits:
+              cpu: "1"
+              memory: "512Mi"
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: BACKEND_URL
+              value: https://docmind-backend-HASH-uc.a.run.app
+            - name: NEXT_PUBLIC_APP_URL
+              value: https://docmind-frontend-HASH-uc.a.run.app

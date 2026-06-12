@@ -1,0 +1,16 @@
+# Cloud Tasks queue for async document ingestion
+# Deploy with: gcloud tasks queues create docmind-ingestion --location=us-central1
+#
+# Or via the REST API / Terraform. Configuration below maps to queue fields.
+name: projects/PROJECT_ID/locations/us-central1/queues/docmind-ingestion
+rateLimits:
+  maxDispatchesPerSecond: 10
+  maxBurstSize: 20
+  maxConcurrentDispatches: 5
+retryConfig:
+  maxAttempts: 3
+  minBackoff: 10s
+  maxBackoff: 300s
+  maxDoublings: 4
+stackdriverLoggingConfig:
+  samplingRatio: 1.0

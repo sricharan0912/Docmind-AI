@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * { box-sizing: border-box; }
+
+  :root {
+    --brand: #4f6ef7;
+  }
+
+  body {
+    @apply text-gray-900;
+  }
+
+  /* Smooth scrolling for chat */
+  .scroll-smooth { scroll-behavior: smooth; }
+
+  /* Hide scrollbar but keep scroll */
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+}
+
+@layer components {
+  /* Prose overrides for chat markdown */
+  .prose p { @apply mb-2 last:mb-0; }
+  .prose ul, .prose ol { @apply my-1 pl-4; }
+  .prose li { @apply my-0.5; }
+  .prose h1, .prose h2, .prose h3 { @apply font-semibold mt-3 mb-1; }
+  .prose code { @apply text-xs; }
+  .prose pre { @apply my-2; }
+  .prose blockquote { @apply border-l-2 border-gray-200 pl-3 text-gray-500 italic; }
+  .prose table { @apply text-xs w-full; }
+  .prose th, .prose td { @apply border border-gray-200 px-2 py-1; }
+}
